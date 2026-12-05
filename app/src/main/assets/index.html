@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1B365D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>M/V LIMNIONAS — Trim & Draft Survey</title>
+<style>
+  :root {
+    --navy: #1B365D;
+    --navy-med: #2C5282;
+    --bg: #F1F5F9;
+    --card: #FFFFFF;
+    --input-bg: #FFFBEB;
+    --input-bd: #D97706;
+    --res-bg: #ECFDF5;
+    --res-bd: #059669;
+    --err-bg: #FEE2E2;
+    --err-bd: #DC2626;
+    --text: #0F172A;
+    --muted: #64748B;
+    --border: #CBD5E1;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 72px; }
+  header {
+    background: linear-gradient(135deg, var(--navy), var(--navy-med));
+    color: #fff; padding: 14px 16px; position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+  }
+  header h1 { margin: 0; font-size: 16px; letter-spacing: 0.3px; }
+  header p { margin: 2px 0 0; font-size: 11px; color: #CBD5E1; }
+  .tabs {
+    display: flex; position: fixed; bottom: 0; left: 0; right: 0;
+    background: #fff; border-top: 1px solid var(--border); z-index: 100;
+    height: 58px; box-shadow: 0 -2px 8px rgba(0,0,0,0.06);
+  }
+  .tab-btn {
+    flex: 1; border: none; background: none; font-size: 11px; font-weight: 700;
+    color: var(--muted); display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 3px; cursor: pointer;
+  }
+  .tab-btn.active { color: var(--navy); border-top: 3px solid var(--navy); background: #F8FAFC; }
+  .tab-btn span.ico { font-size: 17px; }
+  .page { display: none; padding: 12px; max-width: 780px; margin: 0 auto; }
+  .page.active { display: block; }
+  .card {
+    background: var(--card); border-radius: 10px; padding: 12px; margin-bottom: 12px;
+    border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  }
+  .card-title {
+    font-size: 12px; font-weight: 800; color: var(--navy); text-transform: uppercase;
+    margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid #E2E8F0;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .field { display: flex; flex-direction: column; }
+  .field label { font-size: 11px; font-weight: 600; color: #334155; margin-bottom: 3px; }
+  input, select {
+    width: 100%; padding: 8px 10px; border-radius: 7px; font-size: 14px; font-weight: 700;
+    border: 1.5px solid var(--input-bd); background: var(--input-bg); color: #78350F;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--navy); }
+  .kpi-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #E2E8F0; font-size: 13px; }
+  .kpi-row:last-child { border-bottom: none; }
+  .kpi-val { font-weight: 800; color: var(--navy); }
+  .status-box {
+    padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: 800;
+    margin-bottom: 10px; border: 1.5px solid var(--res-bd); background: var(--res-bg); color: #065F46;
+  }
+  .status-box.err { border-color: var(--err-bd); background: var(--err-bg); color: #991B1B; }
+  .hold-res {
+    background: var(--res-bg); border: 1.5px solid var(--res-bd); border-radius: 8px;
+    padding: 10px; text-align: center;
+  }
+  .hold-res.err { background: var(--err-bg); border-color: var(--err-bd); }
+  .hold-res .big { font-size: 20px; font-weight: 900; color: #065F46; }
+  .hold-res.err .big { color: #991B1B; }
+  .hold-res .sub { font-size: 11px; color: #334155; margin-top: 2px; }
+
+  /* Schematic 7-hold Vessel */
+  .ship-wrap { overflow-x: auto; padding: 6px 0; }
+  .ship {
+    display: grid; grid-template-columns: 64px repeat(7, minmax(64px, 1fr)) 74px;
+    border: 2px solid var(--navy); border-radius: 18px 8px 8px 18px; overflow: hidden;
+    background: #F8FAFC; min-width: 580px;
+  }
+  .ship-cell {
+    border-right: 1px solid #94A3B8; padding: 6px 4px; text-align: center;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .ship-cell:last-child { border-right: none; }
+  .ship-bow { background: #CBD5E1; font-weight: 800; font-size: 10px; color: var(--navy); }
+  .ship-stern { background: var(--navy-med); color: #fff; font-weight: 800; font-size: 10px; }
+  .ship-hold { background: #F1F5F9; transition: 0.2s; }
+  .ship-hold.active { background: #A7F3D0; }
+  .ship-hold.neg { background: #FECACA; }
+  .ship-hold .h-num { font-size: 10px; font-weight: 800; color: #334155; }
+  .ship-hold .h-ton { font-size: 13px; font-weight: 900; color: #064E3B; margin: 4px 0; }
+  .ship-hold.neg .h-ton { color: #991B1B; }
+  .ship-hold .h-max { font-size: 9px; color: #475569; }
+  .waterline {
+    background: #DBEAFE; color: #1E40AF; font-size: 10px; font-weight: 800;
+    text-align: center; padding: 4px; border-top: 2px solid var(--navy);
+  }
+  table.mini { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.mini th { background: var(--navy); color: #fff; padding: 6px 4px; text-align: right; font-size: 11px; }
+  table.mini th:first-child { text-align: left; }
+  table.mini td { padding: 6px 4px; border-bottom: 1px solid #E2E8F0; text-align: right; font-weight: 600; }
+  table.mini td:first-child { text-align: left; font-weight: 700; }
+  td.alert { background: var(--err-bg); color: #991B1B; font-weight: 900; }
+  .brand { text-align: center; font-size: 11px; font-style: italic; font-weight: 700; color: var(--muted); margin: 14px 0 6px; }
+  .btn-copy {
+    background: var(--navy); color: #fff; border: none; padding: 6px 10px;
+    border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>M/V LIMNIONAS (IMO 9749295)</h1>
+  <p>Final Trimming &amp; UN/ECE Draft Survey Calculator • Offline Marine Tool</p>
+</header>
+
+<!-- PAGE 1: TRIMMING CALCULATOR -->
+<div id="page-trim" class="page active">
+  <div class="card">
+    <div class="card-title">1. Current Drafts &amp; Water Density</div>
+    <div class="grid-3">
+      <div class="field"><label>Fore Port [m]</label><input type="number" step="0.01" id="dFP_P" value="13.10" oninput="recalcAll()"></div>
+      <div class="field"><label>Fore Stbd [m]</label><input type="number" step="0.01" id="dFP_S" value="13.10" oninput="recalcAll()"></div>
+      <div class="field"><label>Sea Water S.G.</label><input type="number" step="0.001" id="sg_cur" value="1.025" oninput="recalcAll()"></div>
+      <div class="field"><label>Mid Port [m]</label><input type="number" step="0.01" id="dM_P" value="13.30" oninput="recalcAll()"></div>
+      <div class="field"><label>Mid Stbd [m]</label><input type="number" step="0.01" id="dM_S" value="13.30" oninput="recalcAll()"></div>
+      <div class="field"><label>Stowage Factor (cu.ft/MT)</label><input type="number" step="0.1" id="sf_cuft" value="44.14" oninput="recalcAll()"></div>
+      <div class="field"><label>Aft Port [m]</label><input type="number" step="0.01" id="dAP_P" value="13.50" oninput="recalcAll()"></div>
+      <div class="field"><label>Aft Stbd [m]</label><input type="number" step="0.01" id="dAP_S" value="13.50" oninput="recalcAll()"></div>
+      <div class="field"><label>Fixed Load [MT] (0=Drafts)</label><input type="number" step="1" id="fixed_ton" value="0" oninput="recalcAll()"></div>
+    </div>
+    <div style="margin-top:8px;">
+      <div class="kpi-row"><span>True Drafts (dFP / dMid / dAP):</span><span class="kpi-val" id="out_perp">—</span></div>
+      <div class="kpi-row"><span>Trim &amp; Deflection (+Hog/-Sag):</span><span class="kpi-val" id="out_trim_hog">—</span></div>
+      <div class="kpi-row"><span>Current Displacement:</span><span class="kpi-val" id="out_disp_cur">—</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">2. Target Drafts &amp; Hold Selection</div>
+    <div class="grid-2" style="margin-bottom:8px;">
+      <div class="field"><label>Target Fore Draft (dFP) [m]</label><input type="number" step="0.01" id="tgt_FP" value="13.50" oninput="recalcAll()"></div>
+      <div class="field"><label>Target Aft Draft (dAP) [m]</label><input type="number" step="0.01" id="tgt_AP" value="13.50" oninput="recalcAll()"></div>
+      <div class="field"><label>1st Cargo Hold (Fwd)</label><select id="sel_h1" onchange="recalcAll()"></select></div>
+      <div class="field"><label>2nd Cargo Hold (Aft)</label><select id="sel_h2" onchange="recalcAll()"></select></div>
+    </div>
+
+    <div id="status_box" class="status-box">OK: Calculation complete</div>
+
+    <div class="grid-2">
+      <div id="box_h1" class="hold-res">
+        <div class="sub" id="lbl_h1">NO. 1 CARGO HOLD</div>
+        <div class="big" id="val_h1">0.0 MT</div>
+        <div class="sub" id="cap_h1">Max: — MT</div>
+      </div>
+      <div id="box_h2" class="hold-res">
+        <div class="sub" id="lbl_h2">NO. 7 CARGO HOLD</div>
+        <div class="big" id="val_h2">0.0 MT</div>
+        <div class="sub" id="cap_h2">Max: — MT</div>
+      </div>
+    </div>
+    <div class="kpi-row" style="margin-top:8px;">
+      <span>TOTAL CARGO TO LOAD:</span>
+      <span class="kpi-val" style="font-size:15px;" id="out_tot_load">0.0 MT</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">3. Vessel 7-Hold Loading Diagram (Bow ◄ ► Stern)</div>
+    <div class="ship-wrap">
+      <div class="ship" id="ship_diagram"></div>
+      <div class="waterline" id="ship_waterline">M/V LIMNIONAS • LBP 225.0 m • 7 CARGO HOLDS</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">4. Final Drafts &amp; Load Line Check</div>
+    <table class="mini">
+      <thead>
+        <tr><th>Parameter</th><th>Initial</th><th>Final</th><th>Target</th><th>Dev [cm]</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Fore Draft (dFP)</td><td id="t_i_fp">—</td><td id="t_f_fp">—</td><td id="t_g_fp">—</td><td id="t_d_fp">—</td></tr>
+        <tr><td>Aft Draft (dAP)</td><td id="t_i_ap">—</td><td id="t_f_ap">—</td><td id="t_g_ap">—</td><td id="t_d_ap">—</td></tr>
+        <tr><td>Mean Draft (dM)</td><td id="t_i_m">—</td><td id="t_f_m">—</td><td id="t_g_m">—</td><td id="t_d_m">—</td></tr>
+        <tr><td>Trim (dAP - dFP)</td><td id="t_i_tr">—</td><td id="t_f_tr">—</td><td id="t_g_tr">—</td><td id="t_d_tr">—</td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:8px;">
+      <div class="kpi-row"><span>Visual Marks (F-Mark / A-Mark):</span><span class="kpi-val" id="out_vis_marks">—</span></div>
+      <div class="kpi-row"><span>Propeller Immersion (I/D %):</span><span class="kpi-val" id="out_prop">—</span></div>
+      <div class="kpi-row"><span>Final Displacement (Summer max 99,234 MT):</span><span class="kpi-val" id="out_disp_fin">—</span></div>
+    </div>
+  </div>
+  <div class="brand">Berdyansk IT Corporation</div>
+</div>
+
+<!-- PAGE 2: EXTRA HOLDS & BALLAST -->
+<div id="page-extra" class="page">
+  <div class="card">
+    <div class="card-title">Extra Cargo in Other Holds (+Load / -Disch) [MT]</div>
+    <div id="extra_holds_list"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Ballast Water Operations (+Ballast / -Deballast) [MT]</div>
+    <div id="extra_ballast_list"></div>
+  </div>
+  <div class="brand">Berdyansk IT Corporation</div>
+</div>
+
+<!-- PAGE 3: DRAFT SURVEY REPORT -->
+<div id="page-survey" class="page">
+  <div class="card">
+    <div class="card-title">
+      <span>1. Draft Survey Readings</span>
+      <button class="btn-copy" onclick="copyCurrentToFinalSurvey()">Copy Step 1 → Final</button>
+    </div>
+    <div class="grid-2" style="margin-bottom:8px;">
+      <div class="field"><label>B/L Tonnage [MT]</label><input type="number" step="0.1" id="ds_bl" value="0" oninput="recalcSurvey()"></div>
+      <div class="field"><label>Light Ship [MT]</label><input type="number" step="0.1" id="ds_ls" value="13601.0" oninput="recalcSurvey()"></div>
+      <div class="field">
+        <label>Constant Mode</label>
+        <select id="ds_const_mode" onchange="toggleConstantMode()">
+          <option value="AUTO">AUTO (from Initial Survey)</option>
+          <option value="MANUAL">MANUAL (Fixed Constant)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Manual Constant [MT]</label>
+        <input type="number" step="0.1" id="ds_manual_const" value="280.0" disabled style="opacity:0.55;" oninput="recalcSurvey()">
+      </div>
+    </div>
+    <table class="mini">
+      <thead>
+        <tr><th>Draft Mark [m]</th><th>Init P</th><th>Init S</th><th>Final P</th><th>Final S</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Fore (7.30m aft FP)</td>
+          <td><input type="number" step="0.001" id="ds_i_fp_p" value="5.200" oninput="recalcSurvey()"></td>
+          <td><input type="number" step="0.001" id="ds_i_fp_s" value="5.200" oninput="recalcSurvey()"></td>
+          <td><input type="number" step="0.001" id="ds_f_fp_p" value="13.100" oninput="recalcSurvey()"></td>
+          <td><input type="number" step="0.001" id="ds_f_fp_s" value="13.100" oninput="recalcSurvey()"></td>
+        </tr>
+        <tr>
+          <td>Mid (0.60m aft Mid)</td>
+          <td><input type="number" step="0.001" id="ds_i_m_p" value="5.450" oninput="recalcSurvey()"></td>
+          <td><input type="number" step="0.001" id="ds_i_m_s" value="5.450" oninput="recalcSurvey()"></td>
+          <td><input type="number" step="0.001" id="ds_f_m_p" value="13.300" oninput="recalcSurvey()"></td>
+          <td><input type="number" step="0.001" id="ds_f_m_s" value="13.300" oninput="recalcSurvey()"></td>
+        </tr>
+        <tr>
+          <td>Aft (13.00m fwd AP)</td>
+          <td><input type="number" step="0.001" id="ds_i_ap_p" value="5.700" oninput="recalcSurvey()"></td>
+          <td><input type="number" step="0.001" id="ds_i_ap_s" value="5.700" oninput="recalcSurvey()"></td>
+          <td><input type="number" step="0.001" id="ds_f_ap_p" value="13.500" oninput="recalcSurvey()"></td>
+          <td><input type="number" step="0.001" id="ds_f_ap_s" value="13.500" oninput="recalcSurvey()"></td>
+        </tr>
+        <tr>
+          <td>Dock Density (S.G.)</td>
+          <td colspan="2"><input type="number" step="0.0001" id="ds_i_sg" value="1.0250" oninput="recalcSurvey()"></td>
+          <td colspan="2"><input type="number" step="0.0001" id="ds_f_sg" value="1.0250" oninput="recalcSurvey()"></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-title">2. Deductibles On Board [MT]</div>
+    <table class="mini">
+      <thead><tr><th>Item</th><th>Initial [MT]</th><th>Final [MT]</th></tr></thead>
+      <tbody>
+        <tr><td>Ballast Water</td><td><input type="number" step="0.1" id="ded_i_bw" value="24500.0" oninput="recalcSurvey()"></td><td><input type="number" step="0.1" id="ded_f_bw" value="450.0" oninput="recalcSurvey()"></td></tr>
+        <tr><td>Fresh Water</td><td><input type="number" step="0.1" id="ded_i_fw" value="280.0" oninput="recalcSurvey()"></td><td><input type="number" step="0.1" id="ded_f_fw" value="260.0" oninput="recalcSurvey()"></td></tr>
+        <tr><td>Heavy Fuel Oil (VLSFO)</td><td><input type="number" step="0.1" id="ded_i_fo" value="1250.0" oninput="recalcSurvey()"></td><td><input type="number" step="0.1" id="ded_f_fo" value="1230.0" oninput="recalcSurvey()"></td></tr>
+        <tr><td>Marine Gas Oil (MDO)</td><td><input type="number" step="0.1" id="ded_i_do" value="180.0" oninput="recalcSurvey()"></td><td><input type="number" step="0.1" id="ded_f_do" value="175.0" oninput="recalcSurvey()"></td></tr>
+        <tr><td>Lub. Oil &amp; Slops</td><td><input type="number" step="0.1" id="ded_i_lo" value="65.0" oninput="recalcSurvey()"></td><td><input type="number" step="0.1" id="ded_f_lo" value="65.0" oninput="recalcSurvey()"></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-title">3. UN/ECE Draft Survey Summary</div>
+    <table class="mini">
+      <thead><tr><th>Calculation Step</th><th>Initial</th><th>Final</th></tr></thead>
+      <tbody>
+        <tr><td>Quarter Mean Draft (d_QM) [m]</td><td id="ds_o_iqm">—</td><td id="ds_o_fqm">—</td></tr>
+        <tr><td>True Trim (dAP - dFP) [m]</td><td id="ds_o_itr">—</td><td id="ds_o_ftr">—</td></tr>
+        <tr><td>Hydrostatic Disp. @ 1.025 [MT]</td><td id="ds_o_idisp">—</td><td id="ds_o_fdisp">—</td></tr>
+        <tr><td>1st + 2nd Trim Corr. [MT]</td><td id="ds_o_itc">—</td><td id="ds_o_ftc">—</td></tr>
+        <tr><td>Density Correction [MT]</td><td id="ds_o_idc">—</td><td id="ds_o_fdc">—</td></tr>
+        <tr><td>Corrected Displacement [MT]</td><td id="ds_o_icorr">—</td><td id="ds_o_fcorr">—</td></tr>
+        <tr><td>Total Deductibles [MT]</td><td id="ds_o_ided">—</td><td id="ds_o_fded">—</td></tr>
+        <tr><td>NET DISPLACEMENT [MT]</td><td id="ds_o_inet">—</td><td id="ds_o_fnet">—</td></tr>
+        <tr><td>Calc. Constant (Net - LS) [MT]</td><td id="ds_o_iconst">—</td><td id="ds_o_fconst">—</td></tr>
+        <tr><td><strong>Active Constant Used [MT]</strong></td><td id="ds_o_iact_const">—</td><td id="ds_o_fact_const">—</td></tr>
+        <tr><td>Cargo On Board [MT]</td><td id="ds_o_icargo_ob">—</td><td id="ds_o_fcargo_ob">—</td></tr>
+      </tbody>
+    </table>
+    <div class="hold-res" style="margin-top:10px;">
+      <div class="sub" id="ds_o_cargo_lbl">FINAL CARGO BY DRAFT SURVEY (AUTO CONSTANT)</div>
+      <div class="big" id="ds_o_cargo">0.0 MT</div>
+      <div class="sub" id="ds_o_bl_diff">Enter B/L tonnage above for comparison</div>
+    </div>
+  </div>
+  <div class="brand">Berdyansk IT Corporation</div>
+</div>
+
+<!-- PAGE 4: WATER LEVEL & ONE-SIDE DRAFT CALCULATOR -->
+<div id="page-heel" class="page">
+  <div class="card">
+    <div class="card-title">
+      <span>1. Midship Water Level &amp; Visible Side</span>
+      <button class="btn-copy" onclick="applyHeelToTrimAndSurvey()">Apply → Trimming &amp; Survey</button>
+    </div>
+    <div class="grid-2" style="margin-bottom:8px;">
+      <div class="field">
+        <label>Visible Side (Observed)</label>
+        <select id="wl_side" onchange="recalcHeel()">
+          <option value="STBD">STBD (Right Side)</option>
+          <option value="PORT">PORT (Left Side)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Midship Span [m]</label>
+        <input type="number" step="0.1" id="wl_span" value="38.0" oninput="recalcHeel()">
+      </div>
+      <div class="field">
+        <label>Fore/Aft Marks Span [m]</label>
+        <input type="number" step="0.001" id="wl_end_span" value="13.173" oninput="recalcHeel()">
+      </div>
+      <div class="field">
+        <label>Water Level PORT [cm]</label>
+        <input type="number" step="0.5" id="wl_port_cm" value="23" oninput="recalcHeel()">
+      </div>
+      <div class="field">
+        <label>Water Level STBD [cm]</label>
+        <input type="number" step="0.5" id="wl_stbd_cm" value="54" oninput="recalcHeel()">
+      </div>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label>Visible Fore [m]</label><input type="number" step="0.01" id="wl_df" value="13.10" oninput="recalcHeel()"></div>
+      <div class="field"><label>Visible Mid [m]</label><input type="number" step="0.01" id="wl_dm" value="13.30" oninput="recalcHeel()"></div>
+      <div class="field"><label>Visible Aft [m]</label><input type="number" step="0.01" id="wl_da" value="13.50" oninput="recalcHeel()"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">2. Calculated Heel / List &amp; Full Drafts</div>
+    <div class="kpi-row"><span>Transverse Diff (Port - Stbd):</span><span class="kpi-val" id="wl_out_diff">—</span></div>
+    <div class="kpi-row"><span>Calculated Heel / List Angle:</span><span class="kpi-val" id="wl_out_deg">—</span></div>
+    <table class="mini" style="margin-top:8px;">
+      <thead>
+        <tr><th>Position</th><th>PORT [m]</th><th>STBD [m]</th><th>Mean [m]</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Fore Draft (dF)</td><td id="wl_p_f">—</td><td id="wl_s_f">—</td><td id="wl_m_f">—</td></tr>
+        <tr><td>Midship Draft (dM)</td><td id="wl_p_m">—</td><td id="wl_s_m">—</td><td id="wl_m_m">—</td></tr>
+        <tr><td>Aft Draft (dA)</td><td id="wl_p_a">—</td><td id="wl_s_a">—</td><td id="wl_m_a">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="brand">Berdyansk IT Corporation</div>
+</div>
+
+<nav class="tabs">
+  <button class="tab-btn active" onclick="switchTab('trim', this)"><span class="ico">⚖️</span><span>Trimming</span></button>
+  <button class="tab-btn" onclick="switchTab('extra', this)"><span class="ico">🚢</span><span>Holds/Ballast</span></button>
+  <button class="tab-btn" onclick="switchTab('heel', this)"><span class="ico">📐</span><span>Water Level</span></button>
+  <button class="tab-btn" onclick="switchTab('survey', this)"><span class="ico">📋</span><span>Draft Survey</span></button>
+</nav>
+
+<script>
+const HYDRO_DATA = [[2.0, 12831.29, 68.2, -7.35, 831.4], [2.5, 16263.88, 69.11, -7.2, 859.3], [3.0, 19738.87, 69.88, -7.01, 882.88], [3.5, 23249.17, 70.53, -6.78, 903.34], [4.0, 26790.0, 71.1, -6.51, 921.31], [4.5, 30357.14, 71.59, -6.21, 937.28], [5.0, 33947.87, 72.04, -5.88, 951.71], [5.5, 37559.75, 72.44, -5.51, 965.08], [6.0, 41191.55, 72.83, -5.1, 978.11], [6.5, 44842.46, 73.22, -4.64, 991.5], [7.0, 48512.88, 73.61, -4.12, 1005.77], [7.5, 52203.67, 74.03, -3.51, 1021.44], [8.0, 55916.06, 74.48, -2.82, 1039.46], [8.5, 59651.99, 74.98, -2.03, 1060.63], [9.0, 63414.8, 75.56, -1.17, 1084.39], [9.5, 67206.99, 76.16, -0.27, 1109.91], [10.0, 71029.16, 76.74, 0.65, 1136.77], [10.5, 74879.77, 77.31, 1.58, 1164.47], [11.0, 78759.42, 77.89, 2.47, 1191.26], [11.5, 82667.43, 78.42, 3.28, 1215.18], [12.0, 86599.3, 78.85, 3.97, 1235.01], [12.5, 90549.45, 79.17, 4.54, 1250.12], [13.0, 94514.85, 79.45, 5.01, 1261.8], [13.5, 98492.95, 79.69, 5.44, 1271.68], [14.0, 102482.4, 79.9, 5.82, 1280.49], [14.5, 106481.77, 80.09, 6.15, 1288.61], [15.0, 110489.42, 80.45, 6.35, 1293.48], [15.5, 114499.91, 80.2, 6.34, 1293.89], [16.0, 118511.1, 80.25, 6.29, 1295.9], [16.5, 122525.16, 80.33, 6.19, 1299.74], [17.0, 126544.01, 80.44, 6.04, 1305.53]];
+const TRIM_DRAFTS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+const TRIM_TABLES = {"NO. 1 CARGO HOLD": {"vol": 11501.0, "fwd": [5.9, 5.6, 5.4, 5.4, 5.3, 5.3, 5.2, 5.2, 5.1, 5.1, 5.0, 5.0, 5.0, 5.0, 5.0, 4.9], "aft": [-3.5, -3.3, -3.1, -3.0, -2.9, -2.8, -2.7, -2.6, -2.5, -2.3, -2.2, -2.2, -2.1, -2.1, -2.1, -2.1]}, "NO. 2 CARGO HOLD": {"vol": 15397.0, "fwd": [4.5, 4.3, 4.2, 4.1, 4.1, 4.1, 4.1, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 3.9], "aft": [-2.0, -1.8, -1.7, -1.7, -1.6, -1.6, -1.5, -1.5, -1.4, -1.3, -1.3, -1.2, -1.2, -1.2, -1.2, -1.2]}, "NO. 3 CARGO HOLD": {"vol": 15619.0, "fwd": [3.0, 2.9, 2.9, 2.8, 2.8, 2.8, 2.8, 2.9, 2.9, 2.9, 2.9, 2.9, 2.9, 2.9, 2.9, 2.9], "aft": [-0.3, -0.2, -0.2, -0.2, -0.2, -0.2, -0.2, -0.2, -0.2, -0.2, -0.2, -0.3, -0.3, -0.3, -0.3, -0.2]}, "NO. 4 CARGO HOLD": {"vol": 15490.0, "fwd": [1.5, 1.5, 1.5, 1.5, 1.5, 1.6, 1.6, 1.7, 1.7, 1.8, 1.8, 1.8, 1.8, 1.9, 1.9, 1.8], "aft": [1.4, 1.3, 1.3, 1.2, 1.2, 1.1, 1.1, 1.0, 0.9, 0.8, 0.8, 0.7, 0.7, 0.7, 0.7, 0.7]}, "NO. 5 CARGO HOLD": {"vol": 15490.0, "fwd": [0.1, 0.1, 0.2, 0.2, 0.3, 0.3, 0.4, 0.5, 0.6, 0.6, 0.7, 0.7, 0.8, 0.8, 0.8, 0.8], "aft": [3.1, 2.9, 2.8, 2.7, 2.6, 2.5, 2.3, 2.2, 2.0, 1.9, 1.8, 1.7, 1.7, 1.6, 1.7, 1.7]}, "NO. 6 CARGO HOLD": {"vol": 15586.0, "fwd": [-1.4, -1.2, -1.1, -1.1, -1.0, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.3, -0.3, -0.3, -0.3], "aft": [4.7, 4.5, 4.3, 4.1, 4.0, 3.8, 3.6, 3.4, 3.2, 3.0, 2.8, 2.7, 2.6, 2.6, 2.6, 2.6]}, "NO. 7 CARGO HOLD": {"vol": 14294.0, "fwd": [-2.8, -2.6, -2.5, -2.4, -2.3, -2.2, -2.0, -1.9, -1.7, -1.6, -1.5, -1.4, -1.4, -1.3, -1.3, -1.3], "aft": [6.4, 6.0, 5.8, 5.5, 5.4, 5.1, 4.9, 4.6, 4.3, 4.0, 3.8, 3.7, 3.6, 3.5, 3.5, 3.5]}, "FORE PEAK TANK": {"vol": 1291.0, "fwd": [6.9, 6.6, 6.4, 6.3, 6.2, 6.2, 6.1, 6.0, 5.9, 5.9, 5.8, 5.8, 5.8, 5.8, 5.7, 5.7], "aft": [-4.7, -4.4, -4.2, -4.0, -3.9, -3.8, -3.7, -3.5, -3.3, -3.1, -3.0, -2.9, -2.8, -2.8, -2.8, -2.8]}, "NO.1 W.B.TK (P&S)": {"vol": 2418.0, "fwd": [5.9, 5.6, 5.5, 5.4, 5.3, 5.3, 5.3, 5.2, 5.2, 5.1, 5.1, 5.0, 5.0, 5.0, 5.0, 5.0], "aft": [-3.6, -3.3, -3.2, -3.1, -3.0, -2.9, -2.8, -2.6, -2.5, -2.4, -2.3, -2.2, -2.2, -2.1, -2.1, -2.1]}, "NO.2 W.B.TK (P&S)": {"vol": 4502.0, "fwd": [3.7, 3.6, 3.5, 3.5, 3.5, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4], "aft": [-1.1, -1.0, -1.0, -0.9, -0.9, -0.9, -0.9, -0.8, -0.8, -0.8, -0.7, -0.7, -0.7, -0.7, -0.7, -0.7]}, "NO.3 W.B.TK (P&S)": {"vol": 4432.0, "fwd": [0.8, 0.8, 0.8, 0.9, 0.9, 0.9, 1.0, 1.1, 1.1, 1.2, 1.2, 1.3, 1.3, 1.3, 1.3, 1.3], "aft": [2.2, 2.1, 2.1, 2.0, 1.9, 1.8, 1.7, 1.6, 1.5, 1.4, 1.3, 1.3, 1.2, 1.2, 1.2, 1.2]}, "NO.4 W.B.TK (P&S)": {"vol": 2140.0, "fwd": [-1.4, -1.3, -1.2, -1.1, -1.0, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.3, -0.3, -0.3, -0.3], "aft": [4.7, 4.5, 4.3, 4.1, 4.0, 3.8, 3.6, 3.4, 3.2, 3.0, 2.8, 2.7, 2.7, 2.6, 2.6, 2.6]}, "NO.5 W.B.TK (P&S)": {"vol": 2240.0, "fwd": [-2.9, -2.6, -2.5, -2.4, -2.3, -2.2, -2.1, -1.9, -1.8, -1.6, -1.5, -1.4, -1.4, -1.4, -1.3, -1.3], "aft": [6.4, 6.0, 5.8, 5.6, 5.4, 5.2, 4.9, 4.6, 4.3, 4.0, 3.8, 3.7, 3.6, 3.6, 3.6, 3.6]}, "NO.1 T.S.TK (P&S)": {"vol": 934.0, "fwd": [5.8, 5.5, 5.4, 5.3, 5.2, 5.2, 5.1, 5.1, 5.0, 5.0, 4.9, 4.9, 4.9, 4.9, 4.9, 4.9], "aft": [-3.4, -3.2, -3.0, -2.9, -2.8, -2.7, -2.7, -2.5, -2.4, -2.3, -2.2, -2.1, -2.1, -2.0, -2.0, -2.0]}, "NO.2 T.S.TK (P&S)": {"vol": 3326.0, "fwd": [3.7, 3.6, 3.5, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4, 3.4], "aft": [-1.1, -1.0, -0.9, -0.9, -0.9, -0.9, -0.8, -0.8, -0.8, -0.8, -0.7, -0.7, -0.7, -0.7, -0.7, -0.7]}, "NO.3 T.S.TK (P&S)": {"vol": 3356.0, "fwd": [0.8, 0.8, 0.8, 0.9, 0.9, 0.9, 1.0, 1.1, 1.1, 1.2, 1.2, 1.3, 1.3, 1.3, 1.3, 1.3], "aft": [2.2, 2.1, 2.1, 2.0, 1.9, 1.8, 1.7, 1.6, 1.5, 1.4, 1.3, 1.3, 1.2, 1.2, 1.2, 1.2]}, "NO.4 T.S.TK (P&S)": {"vol": 650.0, "fwd": [-1.4, -1.3, -1.2, -1.1, -1.0, -0.9, -0.8, -0.7, -0.6, -0.5, -0.4, -0.3, -0.3, -0.3, -0.3, -0.3], "aft": [4.7, 4.5, 4.3, 4.1, 4.0, 3.8, 3.6, 3.4, 3.2, 3.0, 2.8, 2.7, 2.7, 2.6, 2.6, 2.6]}, "NO.5 T.S.TK (P&S)": {"vol": 628.0, "fwd": [-2.9, -2.6, -2.5, -2.4, -2.3, -2.2, -2.1, -1.9, -1.7, -1.6, -1.5, -1.4, -1.4, -1.3, -1.3, -1.3], "aft": [6.4, 6.0, 5.8, 5.6, 5.4, 5.2, 4.9, 4.6, 4.3, 4.0, 3.8, 3.7, 3.6, 3.6, 3.6, 3.5]}, "AFT PEAK TANK": {"vol": 1082.0, "fwd": [-5.1, -4.8, -4.6, -4.4, -4.3, -4.1, -4.0, -3.8, -3.6, -3.3, -3.2, -3.1, -3.0, -3.0, -3.0, -3.0], "aft": [9.0, 8.5, 8.1, 7.8, 7.5, 7.3, 6.9, 6.5, 6.1, 5.7, 5.4, 5.3, 5.1, 5.0, 5.0, 5.0]}};
+const HOLD_NAMES = [
+  "NO. 1 CARGO HOLD", "NO. 2 CARGO HOLD", "NO. 3 CARGO HOLD",
+  "NO. 4 CARGO HOLD", "NO. 5 CARGO HOLD", "NO. 6 CARGO HOLD", "NO. 7 CARGO HOLD"
+];
+const BALLAST_NAMES = [
+  "FORE PEAK TANK", "NO.1 W.B.TK (P&S)", "NO.2 W.B.TK (P&S)",
+  "NO.3 W.B.TK (P&S)", "NO.4 W.B.TK (P&S)", "NO.5 W.B.TK (P&S)",
+  "NO.1 T.S.TK (P&S)", "NO.2 T.S.TK (P&S)", "NO.3 T.S.TK (P&S)",
+  "NO.4 T.S.TK (P&S)", "NO.5 T.S.TK (P&S)", "AFT PEAK TANK"
+];
+const CUFT_PER_M3 = 35.3146667;
+const LBP = 225.0;
+
+function interp1D(x, xs, ys) {
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[xs.length - 1]) return ys[ys.length - 1];
+  for (let i = 0; i < xs.length - 1; i++) {
+    if (x >= xs[i] && x <= xs[i+1]) {
+      const t = (x - xs[i]) / (xs[i+1] - xs[i]);
+      return ys[i] + t * (ys[i+1] - ys[i]);
+    }
+  }
+  return ys[0];
+}
+
+function interpHydro(draft, colIdx) {
+  const xs = HYDRO_DATA.map(r => r[0]);
+  const ys = HYDRO_DATA.map(r => r[colIdx]);
+  return interp1D(draft, xs, ys);
+}
+
+function interpTrim(comp, draft, sg) {
+  const row = TRIM_TABLES[comp];
+  const f = interp1D(draft, TRIM_DRAFTS, row.fwd) * (1.025 / sg);
+  const a = interp1D(draft, TRIM_DRAFTS, row.aft) * (1.025 / sg);
+  return { f, a };
+}
+
+function val(id) {
+  const v = parseFloat(document.getElementById(id).value);
+  return isNaN(v) ? 0 : v;
+}
+
+function initUI() {
+  const s1 = document.getElementById("sel_h1");
+  const s2 = document.getElementById("sel_h2");
+  HOLD_NAMES.forEach((h, i) => {
+    s1.add(new Option(h, h, false, i === 0));
+    s2.add(new Option(h, h, false, i === 6));
+  });
+
+  const hDiv = document.getElementById("extra_holds_list");
+  HOLD_NAMES.forEach((h, idx) => {
+    hDiv.innerHTML += `<div class="kpi-row" style="align-items:center;">
+      <span style="font-size:12px;">${h}</span>
+      <input type="number" step="1" id="ex_h_${idx}" value="0" style="width:110px;padding:5px 8px;" oninput="recalcAll()">
+    </div>`;
+  });
+
+  const bDiv = document.getElementById("extra_ballast_list");
+  BALLAST_NAMES.forEach((b, idx) => {
+    const maxMt = Math.round(TRIM_TABLES[b].vol * 1.025);
+    bDiv.innerHTML += `<div class="kpi-row" style="align-items:center;">
+      <span style="font-size:12px;">${b} <small style="color:#64748B;">(max ${maxMt}t)</small></span>
+      <input type="number" step="1" id="ex_b_${idx}" value="0" style="width:110px;padding:5px 8px;" oninput="recalcAll()">
+    </div>`;
+  });
+
+  recalcAll();
+  recalcSurvey();
+  recalcHeel();
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("page-" + tab).classList.add("active");
+  btn.classList.add("active");
+}
+
+function recalcAll() {
+  const dF_obs = (val("dFP_P") + val("dFP_S")) / 2;
+  const dM_obs = (val("dM_P") + val("dM_S")) / 2;
+  const dA_obs = (val("dAP_P") + val("dAP_S")) / 2;
+  const sg = val("sg_cur") || 1.025;
+  const sf = val("sf_cuft") || 44.14;
+  const fixedTon = val("fixed_ton");
+
+  const appTrim = dA_obs - dF_obs;
+  const dFP = dF_obs - appTrim * (7.3 / 204.7);
+  const dMid = dM_obs > 10.8 ? dM_obs - appTrim * (0.6 / 204.7) : dM_obs;
+  const dAP = dA_obs + appTrim * (13.0 / 204.7);
+  const trimCur = dAP - dFP;
+  const hogSag = (dFP + dAP) / 2 - dMid;
+  const dCorr = (dFP + dAP) / 2 - hogSag * 0.75;
+  const dispCur = interpHydro(dCorr, 1) * (sg / 1.025);
+
+  document.getElementById("out_perp").textContent = `${dFP.toFixed(3)} / ${dMid.toFixed(3)} / ${dAP.toFixed(3)} m`;
+  document.getElementById("out_trim_hog").textContent = `${trimCur >= 0 ? "+" : ""}${trimCur.toFixed(3)} m  |  ${hogSag >= 0 ? "+" : ""}${hogSag.toFixed(3)} m`;
+  document.getElementById("out_disp_cur").textContent = `${dispCur.toLocaleString("en-US", {maximumFractionDigits:1})} MT`;
+
+  const tgtFP = val("tgt_FP");
+  const tgtAP = val("tgt_AP");
+  const dInterp = (dCorr + (tgtFP + tgtAP) / 2) / 2;
+
+  // Extra holds & ballast
+  let exHoldTon = 0, exBalTon = 0, exDdFP = 0, exDdAP = 0;
+  const extraPerHold = new Array(7).fill(0);
+  HOLD_NAMES.forEach((h, idx) => {
+    const t = val(`ex_h_${idx}`);
+    extraPerHold[idx] = t;
+    exHoldTon += t;
+    const tr = interpTrim(h, dInterp, sg);
+    exDdFP += (t / 100) * tr.f;
+    exDdAP += (t / 100) * tr.a;
+  });
+  BALLAST_NAMES.forEach((b, idx) => {
+    const t = val(`ex_b_${idx}`);
+    exBalTon += t;
+    const tr = interpTrim(b, dInterp, sg);
+    exDdFP += (t / 100) * tr.f;
+    exDdAP += (t / 100) * tr.a;
+  });
+
+  const remFP = (tgtFP - dFP) * 100 - exDdFP;
+  const remAP = (tgtAP - dAP) * 100 - exDdAP;
+
+  const h1 = document.getElementById("sel_h1").value;
+  const h2 = document.getElementById("sel_h2").value;
+  const t1 = interpTrim(h1, dInterp, sg);
+  const t2 = interpTrim(h2, dInterp, sg);
+  const max1 = (TRIM_TABLES[h1].vol * CUFT_PER_M3) / sf;
+  const max2 = (TRIM_TABLES[h2].vol * CUFT_PER_M3) / sf;
+
+  let w1 = 0, w2 = 0;
+  if (h1 !== h2) {
+    if (fixedTon > 0) {
+      const denom = (t1.a - t1.f) - (t2.a - t2.f);
+      w1 = denom !== 0 ? (100 * (remAP - remFP) - fixedTon * (t2.a - t2.f)) / denom : 0;
+      w2 = fixedTon - w1;
+    } else {
+      const det = t1.f * t2.a - t2.f * t1.a;
+      if (det !== 0) {
+        w1 = 100 * (remFP * t2.a - remAP * t2.f) / det;
+        w2 = 100 * (t1.f * remAP - t1.a * remFP) / det;
+      }
+    }
+  }
+
+  const ddFP1 = (w1 / 100) * t1.f, ddAP1 = (w1 / 100) * t1.a;
+  const ddFP2 = (w2 / 100) * t2.f, ddAP2 = (w2 / 100) * t2.a;
+
+  const finFP = dFP + (ddFP1 + ddFP2 + exDdFP) / 100;
+  const finAP = dAP + (ddAP1 + ddAP2 + exDdAP) / 100;
+  const finM = (finFP + finAP) / 2;
+  const finTrim = finAP - finFP;
+  const devFP = (finFP - tgtFP) * 100;
+  const devAP = (finAP - tgtAP) * 100;
+  const devM = (finM - (tgtFP + tgtAP) / 2) * 100;
+  const devTr = (finTrim - (tgtAP - tgtFP)) * 100;
+
+  // Status check
+  const stBox = document.getElementById("status_box");
+  let statusMsg = "OK: Calculation complete";
+  let isErr = false;
+  if (h1 === h2) {
+    statusMsg = "ERROR: Select 2 different cargo holds"; isErr = true;
+  } else if (w1 < -0.1 || w2 < -0.1) {
+    statusMsg = "WARNING: Negative tonnage (discharge or other holds required)"; isErr = true;
+  } else if (w1 > max1 || w2 > max2) {
+    statusMsg = "WARNING: Hold volume exceeded at current SF!"; isErr = true;
+  } else if (Math.abs(devFP) > 1.0 || Math.abs(devAP) > 1.0) {
+    statusMsg = "DEVIATION: Cannot reach target draft within ±1.0 cm!"; isErr = true;
+  }
+  stBox.textContent = statusMsg;
+  stBox.className = isErr ? "status-box err" : "status-box";
+
+  document.getElementById("lbl_h1").textContent = h1;
+  document.getElementById("val_h1").textContent = `${w1.toFixed(1)} MT`;
+  document.getElementById("cap_h1").textContent = `Max: ${Math.round(max1).toLocaleString()} MT`;
+  document.getElementById("box_h1").className = (w1 < -0.1 || w1 > max1) ? "hold-res err" : "hold-res";
+
+  document.getElementById("lbl_h2").textContent = h2;
+  document.getElementById("val_h2").textContent = `${w2.toFixed(1)} MT`;
+  document.getElementById("cap_h2").textContent = `Max: ${Math.round(max2).toLocaleString()} MT`;
+  document.getElementById("box_h2").className = (w2 < -0.1 || w2 > max2) ? "hold-res err" : "hold-res";
+
+  const totCargo = w1 + w2 + exHoldTon;
+  document.getElementById("out_tot_load").textContent = `${totCargo.toLocaleString("en-US", {minimumFractionDigits:1, maximumFractionDigits:1})} MT`;
+
+  // Schematic 7-hold diagram
+  let shipHtml = `<div class="ship-cell ship-bow">◄ BOW<br>dFP<br>${finFP.toFixed(2)}m</div>`;
+  HOLD_NAMES.forEach((h, idx) => {
+    let ton = extraPerHold[idx];
+    if (h1 === h) ton += w1;
+    if (h2 === h) ton += w2;
+    const maxH = Math.round((TRIM_TABLES[h].vol * CUFT_PER_M3) / sf);
+    const cls = ton > 0.1 ? "ship-cell ship-hold active" : (ton < -0.1 ? "ship-cell ship-hold neg" : "ship-cell ship-hold");
+    const txt = Math.abs(ton) > 0.05 ? `${ton.toFixed(1)} t` : "—";
+    shipHtml += `<div class="${cls}"><div class="h-num">HOLD ${idx+1}</div><div class="h-ton">${txt}</div><div class="h-max">max ${maxH}t</div></div>`;
+  });
+  shipHtml += `<div class="ship-cell ship-stern">STERN ►<br>dAP<br>${finAP.toFixed(2)}m</div>`;
+  document.getElementById("ship_diagram").innerHTML = shipHtml;
+  document.getElementById("ship_waterline").textContent = `M/V LIMNIONAS • Trim: ${finTrim >= 0 ? "+" : ""}${finTrim.toFixed(2)} m • Total Cargo: ${totCargo.toFixed(1)} MT`;
+
+  // Final Drafts Table
+  const setCell = (id, text, alert=false) => {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    el.className = alert ? "alert" : "";
+  };
+  setCell("t_i_fp", dFP.toFixed(3));
+  setCell("t_f_fp", finFP.toFixed(3), Math.abs(devFP) > 1 || finFP > 13.518);
+  setCell("t_g_fp", tgtFP.toFixed(3));
+  setCell("t_d_fp", (devFP >= 0 ? "+" : "") + devFP.toFixed(1), Math.abs(devFP) > 1);
+
+  setCell("t_i_ap", dAP.toFixed(3));
+  setCell("t_f_ap", finAP.toFixed(3), Math.abs(devAP) > 1 || finAP > 13.518);
+  setCell("t_g_ap", tgtAP.toFixed(3));
+  setCell("t_d_ap", (devAP >= 0 ? "+" : "") + devAP.toFixed(1), Math.abs(devAP) > 1);
+
+  setCell("t_i_m", ((dFP+dAP)/2).toFixed(3));
+  setCell("t_f_m", finM.toFixed(3), Math.abs(devM) > 1 || finM > 13.518);
+  setCell("t_g_m", ((tgtFP+tgtAP)/2).toFixed(3));
+  setCell("t_d_m", (devM >= 0 ? "+" : "") + devM.toFixed(1), Math.abs(devM) > 1);
+
+  setCell("t_i_tr", (trimCur >= 0 ? "+" : "") + trimCur.toFixed(3));
+  setCell("t_f_tr", (finTrim >= 0 ? "+" : "") + finTrim.toFixed(3), Math.abs(devTr) > 1);
+  setCell("t_g_tr", ((tgtAP-tgtFP) >= 0 ? "+" : "") + (tgtAP-tgtFP).toFixed(3));
+  setCell("t_d_tr", (devTr >= 0 ? "+" : "") + devTr.toFixed(1), Math.abs(devTr) > 1);
+
+  const visF = finFP + finTrim * (7.3 / 225);
+  const visA = finAP - finTrim * (13.0 / 225);
+  document.getElementById("out_vis_marks").textContent = `F: ${visF.toFixed(2)} m  |  A: ${visA.toFixed(2)} m`;
+
+  const propImm = ((finAP - (finTrim / 225) * 3.934 - 3.528) / 6.9) * 100;
+  const propEl = document.getElementById("out_prop");
+  propEl.textContent = `${propImm.toFixed(1)}%`;
+  propEl.style.color = propImm < 100 ? "#991B1B" : "#1B365D";
+
+  const finDisp = dispCur + totCargo + exBalTon;
+  document.getElementById("out_disp_fin").textContent = `${finDisp.toLocaleString("en-US", {maximumFractionDigits:1})} MT`;
+}
+
+function copyCurrentToFinalSurvey() {
+  document.getElementById("ds_f_fp_p").value = document.getElementById("dFP_P").value;
+  document.getElementById("ds_f_fp_s").value = document.getElementById("dFP_S").value;
+  document.getElementById("ds_f_m_p").value = document.getElementById("dM_P").value;
+  document.getElementById("ds_f_m_s").value = document.getElementById("dM_S").value;
+  document.getElementById("ds_f_ap_p").value = document.getElementById("dAP_P").value;
+  document.getElementById("ds_f_ap_s").value = document.getElementById("dAP_S").value;
+  document.getElementById("ds_f_sg").value = document.getElementById("sg_cur").value;
+  recalcSurvey();
+  recalcHeel();
+}
+
+function calcOneSurvey(prefix) {
+  const dF = (val(`ds_${prefix}_fp_p`) + val(`ds_${prefix}_fp_s`)) / 2;
+  const dM = (val(`ds_${prefix}_m_p`) + val(`ds_${prefix}_m_s`)) / 2;
+  const dA = (val(`ds_${prefix}_ap_p`) + val(`ds_${prefix}_ap_s`)) / 2;
+  const sg = val(`ds_${prefix}_sg`) || 1.025;
+
+  const appT = dA - dF;
+  const dFP = dF - appT * (7.30 / 204.7);
+  const dAP = dA + appT * (13.00 / 204.7);
+  const dMid = dM > 10.8 ? dM - appT * (0.60 / 204.7) : dM;
+  const trim = dAP - dFP;
+  const dQM = (dFP + dAP + 6 * dMid) / 8;
+
+  const disp = interpHydro(dQM, 1);
+  const tpc = interpHydro(dQM, 2);
+  const lcf = interpHydro(dQM, 3);
+  const mtcPlus = interpHydro(dQM + 0.5, 4);
+  const mtcMinus = interpHydro(dQM - 0.5, 4);
+
+  const tc1 = (100 * trim * tpc * lcf) / LBP;
+  const tc2 = (50 * trim * trim * (mtcPlus - mtcMinus)) / LBP;
+  const dispTrim = disp + tc1 + tc2;
+  const densCorr = dispTrim * ((sg / 1.025) - 1);
+  const dispCorr = dispTrim + densCorr;
+
+  const ded = val(`ded_${prefix}_bw`) + val(`ded_${prefix}_fw`) + val(`ded_${prefix}_fo`) + val(`ded_${prefix}_do`) + val(`ded_${prefix}_lo`);
+  const netDisp = dispCorr - ded;
+  const constant = netDisp - val("ds_ls");
+
+  return { dQM, trim, disp, tcTotal: tc1 + tc2, densCorr, dispCorr, ded, netDisp, constant };
+}
+
+
+function toggleConstantMode() {
+  const mode = document.getElementById("ds_const_mode").value;
+  const inp = document.getElementById("ds_manual_const");
+  if (mode === "MANUAL") {
+    inp.disabled = false;
+    inp.style.opacity = "1";
+  } else {
+    inp.disabled = true;
+    inp.style.opacity = "0.55";
+  }
+  recalcSurvey();
+}
+
+function recalcSurvey() {
+  const ini = calcOneSurvey("i");
+  const fin = calcOneSurvey("f");
+
+  document.getElementById("ds_o_iqm").textContent = ini.dQM.toFixed(4);
+  document.getElementById("ds_o_fqm").textContent = fin.dQM.toFixed(4);
+  document.getElementById("ds_o_itr").textContent = (ini.trim >= 0 ? "+" : "") + ini.trim.toFixed(4);
+  document.getElementById("ds_o_ftr").textContent = (fin.trim >= 0 ? "+" : "") + fin.trim.toFixed(4);
+  document.getElementById("ds_o_idisp").textContent = ini.disp.toFixed(1);
+  document.getElementById("ds_o_fdisp").textContent = fin.disp.toFixed(1);
+  document.getElementById("ds_o_itc").textContent = (ini.tcTotal >= 0 ? "+" : "") + ini.tcTotal.toFixed(1);
+  document.getElementById("ds_o_ftc").textContent = (fin.tcTotal >= 0 ? "+" : "") + fin.tcTotal.toFixed(1);
+  document.getElementById("ds_o_idc").textContent = (ini.densCorr >= 0 ? "+" : "") + ini.densCorr.toFixed(1);
+  document.getElementById("ds_o_fdc").textContent = (fin.densCorr >= 0 ? "+" : "") + fin.densCorr.toFixed(1);
+  document.getElementById("ds_o_icorr").textContent = ini.dispCorr.toFixed(1);
+  document.getElementById("ds_o_fcorr").textContent = fin.dispCorr.toFixed(1);
+  document.getElementById("ds_o_ided").textContent = ini.ded.toFixed(1);
+  document.getElementById("ds_o_fded").textContent = fin.ded.toFixed(1);
+  document.getElementById("ds_o_inet").textContent = ini.netDisp.toFixed(1);
+  document.getElementById("ds_o_fnet").textContent = fin.netDisp.toFixed(1);
+  document.getElementById("ds_o_iconst").textContent = ini.constant.toFixed(1);
+  document.getElementById("ds_o_fconst").textContent = fin.constant.toFixed(1);
+
+  const mode = document.getElementById("ds_const_mode").value;
+  const activeConst = mode === "MANUAL" ? val("ds_manual_const") : ini.constant;
+  const ls = val("ds_ls");
+  const iniCargoOB = ini.netDisp - ls - activeConst;
+  const finCargoOB = fin.netDisp - ls - activeConst;
+
+  document.getElementById("ds_o_iact_const").textContent = activeConst.toFixed(1);
+  document.getElementById("ds_o_fact_const").textContent = activeConst.toFixed(1);
+  document.getElementById("ds_o_icargo_ob").textContent = iniCargoOB.toFixed(1);
+  document.getElementById("ds_o_fcargo_ob").textContent = finCargoOB.toFixed(1);
+
+  const cargo = Math.abs(finCargoOB - iniCargoOB);
+  document.getElementById("ds_o_cargo_lbl").textContent = mode === "MANUAL"
+    ? `FINAL CARGO BY DRAFT SURVEY (MANUAL CONST: ${activeConst.toFixed(1)} MT)`
+    : "FINAL CARGO BY DRAFT SURVEY (AUTO CONSTANT)";
+  document.getElementById("ds_o_cargo").textContent = `${cargo.toLocaleString("en-US", {minimumFractionDigits:1, maximumFractionDigits:1})} MT`;
+
+  const bl = val("ds_bl");
+  if (bl > 0) {
+    const diff = cargo - bl;
+    const pct = (diff / bl) * 100;
+    document.getElementById("ds_o_bl_diff").textContent = `vs. B/L: ${diff >= 0 ? "+" : ""}${diff.toFixed(1)} MT (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)`;
+  } else {
+    document.getElementById("ds_o_bl_diff").textContent = "Enter B/L tonnage above for comparison";
+  }
+}
+
+
+function recalcHeel() {
+  const side = document.getElementById("wl_side").value;
+  const span = val("wl_span") || 38.0;
+  const endSpan = val("wl_end_span") || 13.173;
+  const pCm = val("wl_port_cm");
+  const sCm = val("wl_stbd_cm");
+  const diffCm = pCm - sCm;
+  const diffMidM = diffCm / 100.0;
+  const diffEndM = diffMidM * (endSpan / span);
+
+  const deg = Math.atan(Math.abs(diffMidM) / span) * (180 / Math.PI);
+  let dirTxt = "Even Keel";
+  if (Math.abs(diffMidM) >= 0.0005) {
+    dirTxt = diffMidM > 0 ? `List to PORT (Port deeper by ${Math.abs(diffCm).toFixed(1)} cm)` : `List to STBD (Stbd deeper by ${Math.abs(diffCm).toFixed(1)} cm)`;
+  }
+  document.getElementById("wl_out_diff").textContent = `Mid: ${diffMidM >= 0 ? "+" : ""}${diffMidM.toFixed(3)} m | End: ${diffEndM >= 0 ? "+" : ""}${diffEndM.toFixed(4)} m`;
+  document.getElementById("wl_out_deg").textContent = `${deg.toFixed(2)}° — ${dirTxt}`;
+
+  const df = val("wl_df"), dm = val("wl_dm"), da = val("wl_da");
+  const pF = side === "PORT" ? df : df + diffEndM;
+  const sF = side === "STBD" ? df : df - diffEndM;
+  const pM = side === "PORT" ? dm : dm + diffMidM;
+  const sM = side === "STBD" ? dm : dm - diffMidM;
+  const pA = side === "PORT" ? da : da + diffEndM;
+  const sA = side === "STBD" ? da : da - diffEndM;
+
+  document.getElementById("wl_p_f").textContent = pF.toFixed(4);
+  document.getElementById("wl_s_f").textContent = sF.toFixed(4);
+  document.getElementById("wl_m_f").textContent = ((pF+sF)/2).toFixed(4);
+
+  document.getElementById("wl_p_m").textContent = pM.toFixed(4);
+  document.getElementById("wl_s_m").textContent = sM.toFixed(4);
+  document.getElementById("wl_m_m").textContent = ((pM+sM)/2).toFixed(4);
+
+  document.getElementById("wl_p_a").textContent = pA.toFixed(4);
+  document.getElementById("wl_s_a").textContent = sA.toFixed(4);
+  document.getElementById("wl_m_a").textContent = ((pA+sA)/2).toFixed(4);
+
+  return { pF, sF, pM, sM, pA, sA };
+}
+
+function applyHeelToTrimAndSurvey() {
+  const d = recalcHeel();
+  document.getElementById("dFP_P").value = d.pF.toFixed(4);
+  document.getElementById("dFP_S").value = d.sF.toFixed(4);
+  document.getElementById("dM_P").value = d.pM.toFixed(4);
+  document.getElementById("dM_S").value = d.sM.toFixed(4);
+  document.getElementById("dAP_P").value = d.pA.toFixed(4);
+  document.getElementById("dAP_S").value = d.sA.toFixed(4);
+  recalcAll();
+  copyCurrentToFinalSurvey();
+  alert("Port & Stbd drafts applied to Trimming & Final Draft Survey!");
+}
+
+window.onload = initUI;
+</script>
+</body>
+</html>
